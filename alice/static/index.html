@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLAYFAIR // CONSOLE DE INTERCEPTAÇÃO</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===================== CABEÇALHO / TOPOLOGIA ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">PF</span>
+      <div class="brand-text">
+        <strong>PLAYFAIR CIPHER</strong>
+        <span>console de cifragem, transmissão e criptoanálise</span>
+      </div>
+    </div>
+
+    <div class="topology" id="topology">
+      <div class="node" id="node-alice" data-node="alice">
+        <div class="node-dot"></div>
+        <span class="node-label">ALICE</span>
+        <span class="node-sub">remetente</span>
+      </div>
+
+      <div class="link" id="link-alice-eve">
+        <div class="link-line"></div>
+        <div class="packet" id="packet-alice-eve"></div>
+      </div>
+
+      <div class="node" id="node-eve" data-node="eve">
+        <div class="node-dot"></div>
+        <span class="node-label">EVE</span>
+        <span class="node-sub">interceptação</span>
+      </div>
+
+      <div class="link" id="link-eve-bob">
+        <div class="link-line"></div>
+        <div class="packet" id="packet-eve-bob"></div>
+      </div>
+
+      <div class="node" id="node-bob" data-node="bob">
+        <div class="node-dot"></div>
+        <span class="node-label">BOB</span>
+        <span class="node-sub">destinatário</span>
+      </div>
+    </div>
+
+    <div class="net-tag">rede docker: <code>playfair-net</code></div>
+  </header>
+
+  <div class="shell">
+
+    <!-- ===================== TRILHA DE ETAPAS ===================== -->
+    <nav class="stage-rail" id="stage-rail" aria-label="Etapas do protocolo">
+      <!-- preenchido via JS -->
+    </nav>
+
+    <!-- ===================== PAINEL PRINCIPAL ===================== -->
+    <main class="panel">
+
+      <!-- TELA 1 -->
+      <section class="screen" id="screen-1" data-screen="1">
+        <h1 class="screen-title">Configuração da mensagem</h1>
+        <p class="screen-sub">Defina o texto que Alice vai proteger e a chave que monta a matriz Playfair.</p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Mensagem original</span>
+            <textarea id="input-message" rows="3" placeholder="Ex: ATAQUE AO SERVIDOR" maxlength="200">ATAQUE AO SERVIDOR</textarea>
+          </label>
+
+          <label class="field">
+            <span class="field-label">Chave Playfair</span>
+            <input id="input-key" type="text" placeholder="Ex: SEGURANCA" maxlength="40" value="SEGURANCA">
+          </label>
+        </div>
+
+        <div class="hint-box" id="dictionary-hint">
+          <span class="hint-icon">i</span>
+          <div>
+            <strong>Dica para a demonstração:</strong>
+            <span>para que o ataque de Eve tenha sucesso ao vivo, use uma chave do dicionário dela: </span>
+            <span class="hint-words" id="hint-wordlist">carregando…</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-send">ENVIAR →</button>
+        </div>
+      </section>
+
+      <!-- TELA 2 -->
+      <section class="screen" id="screen-2" data-screen="2">
+        <h1 class="screen-title">Geração da matriz Playfair</h1>
+        <p class="screen-sub">A chave é destilada letra a letra até preencher uma grade 5×5 com as 25 letras do alfabeto (I e J compartilham célula).</p>
+
+        <div class="matrix-build">
+          <div class="build-step">
+            <span class="build-label">1. Chave informada</span>
+            <div class="chip-row" id="build-original-key"></div>
+          </div>
+          <div class="build-step">
+            <span class="build-label">2. Remoção de letras repetidas</span>
+            <div class="chip-row" id="build-no-repeats"></div>
+          </div>
+          <div class="build-step">
+            <span class="build-label">3. Letras restantes do alfabeto (A→Z, sem J)</span>
+            <div class="chip-row" id="build-remaining"></div>
+          </div>
+        </div>
+
+        <div class="build-step">
+          <span class="build-label">4. Matriz final 5×5</span>
+          <div class="grid-wrap">
+            <div class="grid5" id="matrix-grid"></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost" data-back>← Voltar</button>
+          <button class="btn btn-primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- TELA 3 -->
+      <section class="screen" id="screen-3" data-screen="3">
+        <h1 class="screen-title">Preparação da mensagem</h1>
+        <p class="screen-sub">Antes de cifrar, o texto é normalizado e quebrado em pares de letras (dígrafos).</p>
+
+        <div class="prep-rows">
+          <div class="prep-row">
+            <span class="prep-label">Mensagem original</span>
+            <span class="prep-value" id="prep-original"></span>
+          </div>
+          <div class="prep-row">
+            <span class="prep-label">Sem espaços / acentos / J→I</span>
+            <span class="prep-value mono" id="prep-clean"></span>
+          </div>
+        </div>
+
+        <div class="build-step">
+          <span class="build-label">Ajustes aplicados (letras repetidas / preenchimento)</span>
+          <ul class="adjust-list" id="prep-adjustments"></ul>
+        </div>
+
+        <div class="build-step">
+          <span class="build-label">Dígrafos resultantes</span>
+          <div class="chip-row chip-row-lg" id="prep-digraphs"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost" data-back>← Voltar</button>
+          <button class="btn btn-primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- TELA 4 -->
+      <section class="screen" id="screen-4" data-screen="4">
+        <h1 class="screen-title">Processo de criptografia</h1>
+        <p class="screen-sub">Cada dígrafo é localizado na matriz e uma das três regras do Playfair é aplicada.</p>
+
+        <div class="digraph-walker">
+          <div class="walker-header">
+            <button class="step-btn" id="dg-prev" aria-label="Dígrafo anterior">‹</button>
+            <span id="dg-counter">Dígrafo 1 de 1</span>
+            <button class="step-btn" id="dg-next" aria-label="Próximo dígrafo">›</button>
+            <button class="btn btn-ghost btn-sm" id="dg-autoplay">▶ Reproduzir todos</button>
+          </div>
+
+          <div class="walker-body">
+            <div class="grid-wrap">
+              <div class="grid5" id="digraph-grid"></div>
+            </div>
+
+            <div class="walker-info">
+              <div class="info-row">
+                <span class="info-k">Dígrafo</span>
+                <span class="info-v mono" id="dg-pair"></span>
+              </div>
+              <div class="info-row" id="dg-positions"></div>
+              <div class="info-row">
+                <span class="info-k">Regra aplicada</span>
+                <span class="info-v" id="dg-rule"></span>
+              </div>
+              <div class="info-row">
+                <span class="info-k">Resultado</span>
+                <span class="info-v mono accent-violet" id="dg-result"></span>
+              </div>
+              <div class="info-row" id="dg-mapping"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost" data-back>← Voltar</button>
+          <button class="btn btn-primary" data-next>Ver resultado final →</button>
+        </div>
+      </section>
+
+      <!-- TELA 5 -->
+      <section class="screen" id="screen-5" data-screen="5">
+        <h1 class="screen-title">Resultado da cifragem</h1>
+        <p class="screen-sub">Esse é o texto que Alice está prestes a transmitir pela rede Docker.</p>
+
+        <div class="result-compare">
+          <div class="result-card">
+            <span class="result-label">Texto original</span>
+            <div class="result-text mono" id="result-original"></div>
+          </div>
+          <div class="result-arrow">⇒</div>
+          <div class="result-card result-card-cipher">
+            <span class="result-label">Texto cifrado</span>
+            <div class="result-text mono accent-cyan" id="result-cipher"></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost" data-back>← Voltar</button>
+          <button class="btn btn-primary" id="btn-transmit">TRANSMITIR PARA A REDE →</button>
+        </div>
+      </section>
+
+      <!-- TELA 6 -->
+      <section class="screen" id="screen-6" data-screen="6">
+        <h1 class="screen-title">Transmissão na rede Docker</h1>
+        <p class="screen-sub">A mensagem cifrada sai do container <code>alice</code> em direção à rede.</p>
+
+        <div class="transmit-stage">
+          <div class="transmit-payload mono" id="transmit-payload"></div>
+          <div class="console-log" id="transmit-log"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-watch-intercept" disabled>Aguardando transmissão…</button>
+        </div>
+      </section>
+
+      <!-- TELA 7 -->
+      <section class="screen" id="screen-7" data-screen="7">
+        <h1 class="screen-title">Interceptação</h1>
+
+        <div class="alert-banner alert-amber">
+          <span class="alert-icon">⚠</span>
+          <div>
+            <strong>ALERTA — MENSAGEM INTERCEPTADA</strong>
+            <span>O container <code>eve</code> capturou o tráfego antes de chegar a Bob.</span>
+          </div>
+        </div>
+
+        <div class="build-step">
+          <span class="build-label">Mensagem interceptada (texto cifrado)</span>
+          <div class="result-text mono accent-amber" id="intercept-payload"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" data-next>Iniciar criptoanálise →</button>
+        </div>
+      </section>
+
+      <!-- TELA 8 -->
+      <section class="screen" id="screen-8" data-screen="8">
+        <h1 class="screen-title">Criptoanálise — ataque de dicionário</h1>
+        <p class="screen-sub">Eve testa cada chave do seu dicionário e mede a plausibilidade linguística do texto decifrado.</p>
+
+        <div class="console-log console-log-lg" id="attack-log"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-go-validate" disabled>Aguardando ataque…</button>
+        </div>
+
+        <div class="section-divider">
+          <span>MODO 2 — busca estatística (sem dicionário)</span>
+        </div>
+
+        <div class="stat-attack-box">
+          <p class="screen-sub stat-attack-intro">
+            Diferente do ataque de dicionário (determinístico: a chave está
+            na lista ou não), aqui Eve não recebe nenhuma lista de chaves.
+            Ela testa milhares de matrizes 5×5 geradas e refinadas por busca
+            heurística (<em>hill-climbing</em> / simulated annealing),
+            pontuando cada candidata pela frequência de letras e bigramas do
+            português. É mais geral, porém muito mais caro computacionalmente
+            — e, em testes extensos durante o desenvolvimento, <strong>quase
+            nunca converge</strong>, mesmo em mensagens bem mais longas que
+            esta. Use isto para discutir esse contraste em aula: o espaço de
+            ~1,55 × 10²⁵ matrizes possíveis é tão grande que um ponto de
+            partida aleatório quase nunca cai perto o suficiente da resposta
+            certa.
+          </p>
+          <div class="actions">
+            <button class="btn btn-ghost" id="btn-stat-attack">🧮 Tentar busca estatística (sem dicionário, ~6s)</button>
+          </div>
+          <div id="stat-attack-result"></div>
+        </div>
+      </section>
+
+      <!-- TELA 9 -->
+      <section class="screen" id="screen-9" data-screen="9">
+        <h1 class="screen-title">Validação</h1>
+
+        <div class="result-compare">
+          <div class="result-card">
+            <span class="result-label">Mensagem original</span>
+            <div class="result-text mono" id="validate-original"></div>
+          </div>
+          <div class="result-arrow">≟</div>
+          <div class="result-card" id="validate-recovered-card">
+            <span class="result-label">Mensagem recuperada por Eve</span>
+            <div class="result-text mono" id="validate-recovered"></div>
+          </div>
+        </div>
+
+        <div class="alert-banner" id="validate-banner"></div>
+        <div class="hint-box" id="bob-status-box"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" data-next>Ver conclusões educacionais →</button>
+        </div>
+      </section>
+
+      <!-- TELA 10 -->
+      <section class="screen" id="screen-10" data-screen="10">
+        <h1 class="screen-title">Conclusões</h1>
+
+        <div class="edu-grid">
+          <div class="edu-card">
+            <span class="edu-tag">O que é</span>
+            <p>A Cifra de Playfair é uma cifra de substituição por dígrafos, criada em 1854 por Charles Wheatstone e popularizada por Lord Playfair. Em vez de cifrar uma letra por vez, ela cifra pares de letras usando uma matriz 5×5 derivada de uma palavra-chave.</p>
+          </div>
+          <div class="edu-card">
+            <span class="edu-tag">Como funciona</span>
+            <p>Cada par de letras (dígrafo) é localizado na matriz e substituído conforme três regras: letras na mesma linha deslocam para a direita, letras na mesma coluna deslocam para baixo, e letras em linhas/colunas diferentes formam um retângulo e trocam de coluna.</p>
+          </div>
+          <div class="edu-card">
+            <span class="edu-tag">Século XIX: por que era segura</span>
+            <p>Cifrar pares de letras, em vez de letras isoladas, quebrava a análise de frequência simples — a técnica de criptoanálise mais comum da época. Por isso o Reino Unido a usou em conflitos como a Segunda Guerra dos Bôeres e a Primeira Guerra Mundial.</p>
+          </div>
+          <div class="edu-card">
+            <span class="edu-tag">Hoje: por que é insegura</span>
+            <p>Com poder computacional moderno, um ataque automatizado testa milhares de chaves por segundo. Como você acabou de ver, mesmo um dicionário pequeno combinado a uma heurística estatística simples já é suficiente para quebrá-la em milissegundos.</p>
+          </div>
+        </div>
+
+        <div class="build-step">
+          <span class="build-label">Principais vulnerabilidades (demonstradas nesta apresentação)</span>
+          <ul class="vuln-list">
+            <li><strong>Frequência de dígrafos</strong> — pares de letras do idioma seguem padrões estatísticos previsíveis.</li>
+            <li><strong>Ataque por texto conhecido</strong> — se um trecho do texto original é suspeitado, a chave pode ser deduzida.</li>
+            <li><strong>Ataque por dicionário</strong> — chaves humanas tendem a ser palavras reais, exatamente o que Eve explorou no Modo 1 da Tela 8.</li>
+            <li><strong>Criptoanálise estatística</strong> — o Modo 2 da Tela 8 mostrou essa técnica ao vivo: busca por frequência de letras/bigramas, sem dicionário. Repare que ela é muito mais cara computacionalmente e nem sempre converge — um contraste real com a confiabilidade do ataque de dicionário.</li>
+          </ul>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost" id="btn-restart">↺ Reiniciar demonstração</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer-tip">
+    <details>
+      <summary>Como provar que são containers reais durante a aula</summary>
+      <p>Abra um terminal e rode, com os containers de pé:</p>
+      <pre>curl http://localhost:5002/status     # Bob direto
+curl http://localhost:5001/wordlist   # dicionário de Eve
+docker compose logs -f                # tráfego real entre os 3 containers</pre>
+    </details>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

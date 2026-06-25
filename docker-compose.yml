@@ -1,0 +1,60 @@
+version: "3.9"
+
+# Projeto academico - Cifra de Playfair com simulacao de ataque
+# Topologia:
+#
+#   [ navegador ]
+#        |  http://localhost:5000
+#        v
+#   [ alice ]  --(ciphertext)-->  [ eve ]  --(se quebrar a cifra)-->  [ bob ]
+#
+# Todas as chamadas entre containers acontecem dentro da rede Docker
+# 'playfair-net', usando o nome do servico como hostname (alice, eve, bob).
+# As portas tambem sao publicadas no host para que, durante a aula, seja
+# possivel "abrir" cada container individualmente (ex: curl localhost:5002/status)
+# e provar que sao processos/containers realmente distintos.
+
+services:
+  bob:
+    build: ./bob
+    container_name: playfair_bob
+    hostname: bob
+    ports:
+      - "5002:5002"
+    networks:
+      - playfair-net
+    restart: unless-stopped
+
+  eve:
+    build: ./eve
+    container_name: playfair_eve
+    hostname: eve
+    environment:
+      - BOB_URL=http://bob:5002
+    ports:
+      - "5001:5001"
+    depends_on:
+      - bob
+    networks:
+      - playfair-net
+    restart: unless-stopped
+
+  alice:
+    build: ./alice
+    container_name: playfair_alice
+    hostname: alice
+    environment:
+      - EVE_URL=http://eve:5001
+    ports:
+      - "5000:5000"
+    depends_on:
+      - eve
+      - bob
+    networks:
+      - playfair-net
+    restart: unless-stopped
+
+networks:
+  playfair-net:
+    driver: bridge
+    name: playfair-net
